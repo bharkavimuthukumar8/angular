@@ -99,11 +99,8 @@ jobs:
     name: Deploy to Cloud Run
     runs-on: ubuntu-latest
     needs: [build, lint, test]
-    # Cloud Run: deploy only on push to main/dev when GCP_SA_KEY secret is set
-    if: >
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') &&
-      secrets.GCP_SA_KEY != ''
+    # Cloud Run: deploy only on push to main/dev
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     permissions:
       contents: read
       id-token: write
@@ -116,6 +113,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # Cloud Run: fail early if the service account secret is missing
+      - name: Check GCP_SA_KEY secret
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          if [ -z "$GCP_SA_KEY" ]; then
+            echo "::error::Add repository secret GCP_SA_KEY (full service account JSON)."
+            exit 1
+          fi
 
       # Cloud Run: authenticate to Google Cloud with the service account key
       - name: Authenticate to Google Cloud
